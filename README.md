@@ -6,7 +6,7 @@ Track your money by sending receipts to your own Telegram bot. No typing into an
 - 🧾 **Snap a paper receipt** and it finds the TOTAL. If it can't, it asks you for the number.
 - ⌨️ **Or type it**: `12.50 nasi lemak`, `12 cash grab`, `+500 allowance`, `atm 100`.
 - 💵 **Cash is tracked too**: cash spending, cash income and ATM withdrawals give you a "cash in hand" number.
-- 📊 **Dashboard** on your home network: monthly money in / spent / left, where it went, add or delete entries, CSV export.
+- 📊 **Dashboard** on your home network: monthly money in / spent / left, where it went, add, edit or delete entries, CSV export.
 
 Everything runs on your own machine and is free: receipts are read with [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) locally, and data is kept in a SQLite file in `./data`.
 
@@ -14,7 +14,7 @@ Everything runs on your own machine and is free: receipts are read with [Tessera
 
 | You send | What happens |
 |---|---|
-| A receipt screenshot, photo or PDF | Logged as spending (or income for "Received from" slips). Buttons let you fix the amount, category, how you paid, or delete it. |
+| A receipt screenshot, photo or PDF | Logged as spending (or income for "Received from" slips). Buttons let you fix the amount, name, category, how you paid, or delete it. |
 | `12.50 nasi lemak` or `nasi lemak 12.50` | Spending, category guessed from the words |
 | `12 cash teh tarik` | Cash spending |
 | `+500 allowance` | Money in |

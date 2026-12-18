@@ -45,6 +45,24 @@ def test_web_pages():
     assert c.get("/?month=bad").status_code == 400
 
 
+def test_web_edit():
+    from budgetbot.web import app
+    c = app.test_client()
+    tx_id = db.add(kind="spending", amount=5, category="Other", merchant="MBB QR 123", via="receipt",
+                   date="2026-12-10")
+    r = c.post(f"/edit/{tx_id}", data={"name": "Kedai Runcit Ali", "note": "groceries", "amount": "6.20",
+                                      "category": "Food & Drinks", "method": "Cash", "date": "2026-11-30"})
+    assert r.status_code == 302 and "month=2026-11" in r.headers["Location"]
+    tx = db.get(tx_id)
+    assert (tx["merchant"], tx["note"], tx["amount"], tx["category"], tx["method"], tx["date"]) == \
+        ("Kedai Runcit Ali", "groceries", 6.2, "Food & Drinks", "Cash", "2026-11-30")
+    assert "Kedai Runcit Ali" in c.get("/?month=2026-11").get_data(as_text=True)
+    c.post(f"/edit/{tx_id}", data={"name": "x", "amount": "1", "category": "Nope", "date": "2026-11-30"})
+    assert db.get(tx_id)["category"] == "Food & Drinks"  # bad category ignored
+    assert c.post(f"/edit/{tx_id}", data={"amount": "-1", "date": "2026-11-30"}).status_code == 400
+    assert c.post("/edit/9999", data={"amount": "1", "date": "2026-11-30"}).status_code == 404
+
+
 def test_web_password(monkeypatch):
     from budgetbot.web import app
     monkeypatch.setattr(config, "WEB_PASSWORD", "secret")

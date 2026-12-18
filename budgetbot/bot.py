@@ -78,14 +78,16 @@ def month_line() -> str:
 
 def actions_keyboard(tx_id: int, kind: str) -> InlineKeyboardMarkup:
     if kind == "withdrawal":
-        return InlineKeyboardMarkup([[InlineKeyboardButton("🗑 Delete", callback_data=f"del:{tx_id}")]])
+        return InlineKeyboardMarkup([[InlineKeyboardButton("📝 Name", callback_data=f"name:{tx_id}"),
+                                      InlineKeyboardButton("🗑 Delete", callback_data=f"del:{tx_id}")]])
     flip = "↔️ It's spending" if kind == "income" else "↔️ It's income"
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("💰 Amount", callback_data=f"amt:{tx_id}"),
-         InlineKeyboardButton("✏️ Category", callback_data=f"cat:{tx_id}")],
-        [InlineKeyboardButton("💳 Paid with", callback_data=f"met:{tx_id}"),
-         InlineKeyboardButton(flip, callback_data=f"flip:{tx_id}")],
-        [InlineKeyboardButton("🗑 Delete", callback_data=f"del:{tx_id}")],
+         InlineKeyboardButton("📝 Name", callback_data=f"name:{tx_id}")],
+        [InlineKeyboardButton("✏️ Category", callback_data=f"cat:{tx_id}"),
+         InlineKeyboardButton("💳 Paid with", callback_data=f"met:{tx_id}")],
+        [InlineKeyboardButton(flip, callback_data=f"flip:{tx_id}"),
+         InlineKeyboardButton("🗑 Delete", callback_data=f"del:{tx_id}")],
     ])
 
 
@@ -128,6 +130,18 @@ async def text_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not owner_ok(update):
         return
     text = update.effective_message.text or ""
+    # After tapping 📝 Name, the next message is the new name.
+    if "rename" in context.user_data and not text.startswith("/"):
+        tx_id = context.user_data.pop("rename")
+        tx = db.get(tx_id)
+        if tx is None:
+            await update.effective_message.reply_text("That entry was deleted, so I left it.")
+            return
+        # The name is the merchant; a typed entry's note was its name, so it moves over.
+        db.update(tx_id, merchant=text.strip()[:200], note=tx["note"] if tx["merchant"] else "")
+        await reply_tx(update, tx_id, "👍 Renamed\n\n")
+        return
+    context.user_data.pop("rename", None)
     # A bare number right after "what was the total?" or tapping 💰 Amount fills that in.
     if BARE_AMOUNT.fullmatch(text) and ("pending" in context.user_data or "fix_amount" in context.user_data):
         amount = parsing.parse(text).amount
@@ -158,6 +172,7 @@ async def text_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def file_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not owner_ok(update):
         return
+    context.user_data.pop("rename", None)
     msg = update.effective_message
     if msg.photo:
         tg_file, media_type = await msg.photo[-1].get_file(), "image/jpeg"
@@ -274,7 +289,16 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer()
         await query.edit_message_reply_markup(category_keyboard(tx_id, tx["kind"]))
         return
+    if action == "name":
+        context.user_data.pop("pending", None)
+        context.user_data.pop("fix_amount", None)
+        context.user_data["rename"] = tx_id
+        await query.answer()
+        now = tx["merchant"] or tx["note"] or tx["category"]
+        await query.message.reply_text(f"What should it be called? (now “{now}”) Just type the name.")
+        return
     if action == "amt":
+        context.user_data.pop("rename", None)
         context.user_data.pop("pending", None)
         context.user_data["fix_amount"] = tx_id
         await query.answer()

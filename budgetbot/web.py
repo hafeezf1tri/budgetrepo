@@ -65,6 +65,31 @@ def add():
     return redirect(url_for("index", month=f["date"][:7]))
 
 
+@app.post("/edit/<int:tx_id>")
+def edit(tx_id):
+    tx = db.get(tx_id)
+    if tx is None:
+        abort(404)
+    f = request.form
+    try:
+        amount = round(float(f.get("amount", "").replace(",", "")), 2)
+        datetime.strptime(f.get("date", ""), "%Y-%m-%d")
+    except ValueError:
+        abort(400)
+    if amount <= 0:
+        abort(400)
+    changes = dict(amount=amount, date=f["date"], merchant=f.get("name", "").strip()[:200],
+                   note=f.get("note", "").strip()[:200])
+    if tx["kind"] != "withdrawal":
+        cats = categories.SPENDING if tx["kind"] == "spending" else categories.INCOME
+        if f.get("category") in cats:
+            changes["category"] = f["category"]
+        if f.get("method") in METHODS:
+            changes["method"] = f["method"]
+    db.update(tx_id, **changes)
+    return redirect(url_for("index", month=f["date"][:7]))
+
+
 @app.post("/delete/<int:tx_id>")
 def delete(tx_id):
     tx = db.get(tx_id)

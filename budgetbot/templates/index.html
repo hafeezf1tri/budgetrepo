@@ -32,7 +32,13 @@
   form.add { display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:8px; }
   input, select, button { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
   button { cursor:pointer; background:var(--ink); color:var(--bg); border:0; }
-  form.del button { background:none; color:var(--muted); padding:2px 6px; }
+  form.del button, button.edit-btn { background:none; color:var(--muted); padding:2px 6px; }
+  td.acts { white-space:nowrap; }
+  tr.edit td { border-top:0; padding-top:0; }
+  form.edit { display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:8px; }
+  form.edit label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:2px; }
+  form.edit .btns { display:flex; gap:8px; align-items:end; }
+  form.edit button[type=button] { background:none; color:var(--muted); border:1px solid var(--line); }
   .muted { color: var(--muted); }
 </style>
 </head>
@@ -91,7 +97,22 @@
         <td>{{ r.date[5:] }}<br><small>{{ r.time }}</small></td>
         <td>{{ r.merchant or r.note or r.category }}<br><small>{{ label(r.category) }} · {{ r.method }}{% if r.merchant and r.note %} · {{ r.note }}{% endif %}{% if r.via == 'receipt' %} · 📸{% endif %}</small></td>
         <td class="amt {{ 'in' if r.kind == 'income' else 'out' if r.kind == 'spending' else 'muted' }}">{{ '+' if r.kind == 'income' else '−' if r.kind == 'spending' else '🏧 ' }}{{ money(r.amount) }}</td>
-        <td><form class="del" method="post" action="/delete/{{ r.id }}" onsubmit="return confirm('Delete this entry?')"><button title="Delete">✕</button></form></td>
+        <td class="acts"><button type="button" class="edit-btn" title="Edit" data-edit="{{ r.id }}">✏️</button><form class="del" method="post" action="/delete/{{ r.id }}" onsubmit="return confirm('Delete this entry?')" style="display:inline"><button title="Delete">✕</button></form></td>
+      </tr>
+      <tr class="edit" id="edit-{{ r.id }}" hidden>
+        <td colspan="4">
+          <form class="edit" method="post" action="/edit/{{ r.id }}">
+            <label>Name<input name="name" value="{{ r.merchant or r.note }}" placeholder="{{ r.category }}"></label>
+            <label>Note<input name="note" value="{{ r.note if r.merchant else '' }}"></label>
+            <label>Amount<input name="amount" inputmode="decimal" value="{{ '%.2f' % r.amount }}" required></label>
+            {% if r.kind != 'withdrawal' %}
+            <label>Category<select name="category">{% for c in (spending_cats if r.kind == 'spending' else income_cats) %}<option{% if c == r.category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+            <label>Paid with<select name="method">{% for m in methods %}<option{% if m == r.method %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+            {% endif %}
+            <label>Date<input type="date" name="date" value="{{ r.date }}" required></label>
+            <span class="btns"><button>Save</button><button type="button" data-edit="{{ r.id }}">Cancel</button></span>
+          </form>
+        </td>
       </tr>
       {% endfor %}
     </table>
@@ -108,6 +129,11 @@
     if (cat.selectedOptions[0]?.parentElement.hidden) cat.value = '';
   }
   kind.addEventListener('change', sync); sync();
+  document.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
+    const row = document.getElementById('edit-' + b.dataset.edit);
+    row.hidden = !row.hidden;
+    if (!row.hidden) row.querySelector('input[name=name]').focus();
+  }));
 </script>
 </body>
 </html>

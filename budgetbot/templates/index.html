@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget · {{ month_name }}</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --in:#1a7f4b; --out:#c2410c; --bar:#3b82f6; --line:#e6e4df; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151517; --card:#1f1f22; --ink:#f2f2f2; --muted:#9a9aa0; --in:#4ade80; --out:#fb923c; --bar:#60a5fa; --line:#2c2c30; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; }
+  header h1 { font-size: 22px; margin:0; }
+  a { color: inherit; }
+  .nav a { text-decoration:none; padding:6px 10px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card small { color:var(--muted); display:block; }
+  .card b { font-size: 22px; }
+  .in { color: var(--in); } .out { color: var(--out); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:16px; }
+  section h2 { font-size:16px; margin:0 0 10px; }
+  .bar { display:grid; grid-template-columns: 150px 1fr 90px; align-items:center; gap:8px; margin:6px 0; }
+  .bar div { height:10px; border-radius:5px; background:var(--bar); }
+  .bar span:last-child { text-align:right; font-variant-numeric: tabular-nums; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:8px 6px; border-top:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:500; font-size:13px; border-top:0; }
+  td.amt { text-align:right; white-space:nowrap; font-variant-numeric: tabular-nums; }
+  td small { color:var(--muted); }
+  form.add { display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:8px; }
+  input, select, button { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+  button { cursor:pointer; background:var(--ink); color:var(--bg); border:0; }
+  form.del button { background:none; color:var(--muted); padding:2px 6px; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="nav"><a href="?month={{ prev }}">←</a></span>
+    <h1>{{ month_name }}</h1>
+    <span class="nav"><a href="?month={{ next }}">→</a></span>
+  </header>
+
+  <div class="cards">
+    <div class="card"><small>Money in</small><b class="in">{{ money(s.income) }}</b></div>
+    <div class="card"><small>Spent</small><b class="out">{{ money(s.spending) }}</b></div>
+    <div class="card"><small>Left this month</small><b>{{ money(s.left) }}</b></div>
+    <div class="card"><small>Cash in hand</small><b>{{ money(cash) }}</b></div>
+  </div>
+
+  {% if s.by_category %}
+  <section>
+    <h2>Where it went</h2>
+    {% for cat, amt in s.by_category.items() %}
+    <div class="bar"><span>{{ label(cat) }}</span><div style="width: {{ (100 * amt / top) | round(1) }}%"></div><span>{{ money(amt) }}</span></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section>
+    <h2>Add manually</h2>
+    <form class="add" method="post" action="/add">
+      <select name="kind" id="kind">
+        <option value="spending">Spent</option>
+        <option value="income">Money in</option>
+        <option value="withdrawal">ATM cash out</option>
+      </select>
+      <input name="amount" inputmode="decimal" placeholder="Amount" required>
+      <input name="note" placeholder="What for">
+      <select name="category" id="category">
+        <option value="">Category: guess</option>
+        <optgroup label="Spending" data-kind="spending">{% for c in spending_cats %}<option>{{ c }}</option>{% endfor %}</optgroup>
+        <optgroup label="Income" data-kind="income">{% for c in income_cats %}<option>{{ c }}</option>{% endfor %}</optgroup>
+      </select>
+      <select name="method">{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select>
+      <input type="date" name="date" value="{{ today }}" required>
+      <button>Add</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Entries <a class="muted" style="float:right;font-weight:400;font-size:13px" href="/export.csv">Export CSV</a></h2>
+    {% if rows %}
+    <table>
+      <tr><th>Date</th><th>What</th><th style="text-align:right">Amount</th><th></th></tr>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.date[5:] }}<br><small>{{ r.time }}</small></td>
+        <td>{{ r.merchant or r.note or r.category }}<br><small>{{ label(r.category) }} · {{ r.method }}{% if r.merchant and r.note %} · {{ r.note }}{% endif %}{% if r.via == 'receipt' %} · 📸{% endif %}</small></td>
+        <td class="amt {{ 'in' if r.kind == 'income' else 'out' if r.kind == 'spending' else 'muted' }}">{{ '+' if r.kind == 'income' else '−' if r.kind == 'spending' else '🏧 ' }}{{ money(r.amount) }}</td>
+        <td><form class="del" method="post" action="/delete/{{ r.id }}" onsubmit="return confirm('Delete this entry?')"><button title="Delete">✕</button></form></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted">Nothing yet this month. Send a receipt to the bot or add one above.</p>
+    {% endif %}
+  </section>
+</main>
+<script>
+  const kind = document.getElementById('kind'), cat = document.getElementById('category');
+  function sync() {
+    cat.querySelectorAll('optgroup').forEach(g => g.hidden = g.dataset.kind !== kind.value);
+    cat.disabled = kind.value === 'withdrawal';
+    if (cat.selectedOptions[0]?.parentElement.hidden) cat.value = '';
+  }
+  kind.addEventListener('change', sync); sync();
+</script>
+</body>
+</html>

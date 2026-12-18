@@ -60,10 +60,14 @@ def test_card_receipt():
     ("maybank.png", 12.5, "Kedai Makan Ah Seng"),
     ("maybank_dark.png", 12.5, "Kedai Makan Ah Seng"),
     ("paper.jpg", 44.0, "99 Speedmart Sdn Bhd"),
+    ("bank.pdf", 25.0, "Ali Bin Abu"),
+    ("scan.pdf", 44.0, "99 Speedmart Sdn Bhd"),
 ])
-def test_ocr_images(name, amount, merchant):
-    if not os.path.exists(os.path.join(FIX, name)):
+def test_ocr_files(name, amount, merchant):
+    if not os.path.exists(os.path.join(FIX, "scan.pdf")):
+        os.makedirs(FIX, exist_ok=True)
         subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "make_fixtures.py"), FIX], check=True)
+    media_type = "application/pdf" if name.endswith(".pdf") else "image/jpeg"
     with open(os.path.join(FIX, name), "rb") as f:
-        r = ocr.read(f.read())
+        r = ocr.read(f.read(), media_type)
     assert (r.amount, r.merchant) == (amount, merchant)

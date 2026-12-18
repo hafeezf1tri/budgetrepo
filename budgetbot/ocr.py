@@ -8,12 +8,13 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import pypdfium2 as pdfium
 import pytesseract
 from PIL import Image, ImageOps, ImageStat
 
 from . import categories, config
 
-SUPPORTED = {"image/jpeg", "image/png", "image/webp"}
+SUPPORTED = {"image/jpeg", "image/png", "image/webp", "application/pdf"}
 
 MONTHS = {m.lower(): i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
@@ -200,10 +201,26 @@ def parse_text(text: str) -> Reading:
     return r
 
 
-def read(data: bytes) -> Reading:
-    """OCR the image (plain, then high-contrast) and keep the first reading that finds an amount."""
+def pdf_texts(data: bytes):
+    """Bank PDFs carry real text: use it directly. Scanned PDFs: render page 1 and OCR it."""
+    pdf = pdfium.PdfDocument(data)
+    try:
+        page = pdf[0]
+        text = page.get_textpage().get_text_range()
+        if text.strip():
+            yield text
+        png = io.BytesIO()
+        page.render(scale=200 / 72).to_pil().save(png, format="PNG")
+    finally:
+        pdf.close()
+    yield from ocr_variants(png.getvalue())
+
+
+def read(data: bytes, media_type: str = "image/jpeg") -> Reading:
+    """Read a receipt image or PDF; keep the first reading that finds an amount."""
     best = None
-    for text in ocr_variants(data):
+    texts = pdf_texts(data) if media_type == "application/pdf" else ocr_variants(data)
+    for text in texts:
         reading = parse_text(text)
         if reading.amount:
             return reading

@@ -19,7 +19,7 @@ WEB_URL = os.environ.get("WEB_URL", "")
 
 HELP = """<b>How to log things</b>
 
-📸 <b>Send a receipt</b>: share a Maybank QR receipt here, or snap a photo of a paper receipt. Check the amount I read and tap 💰 Amount if it's wrong.
+📸 <b>Send a receipt</b>: share a Maybank QR receipt here, or snap a photo of a paper receipt. PDFs work too. Check the amount I read and tap 💰 Amount if it's wrong.
 
 ⌨️ <b>Or just type it</b>:
 <code>12.50 nasi lemak</code>: spending
@@ -160,19 +160,22 @@ async def file_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     msg = update.effective_message
     if msg.photo:
-        tg_file = await msg.photo[-1].get_file()
+        tg_file, media_type = await msg.photo[-1].get_file(), "image/jpeg"
     else:
-        if (msg.document.mime_type or "") not in ocr.SUPPORTED:
-            await msg.reply_text("Send the receipt as a photo or screenshot and I'll read it.")
+        media_type = msg.document.mime_type or ""
+        if media_type == "application/octet-stream" and (msg.document.file_name or "").lower().endswith(".pdf"):
+            media_type = "application/pdf"
+        if media_type not in ocr.SUPPORTED:
+            await msg.reply_text("Send the receipt as a photo, screenshot or PDF and I'll read it.")
             return
         tg_file = await msg.document.get_file()
     await context.bot.send_chat_action(msg.chat_id, ChatAction.TYPING)
     data = bytes(await tg_file.download_as_bytearray())
     try:
-        r = await asyncio.to_thread(ocr.read, data)
+        r = await asyncio.to_thread(ocr.read, data, media_type)
     except Exception:
         log.exception("OCR failed")
-        await msg.reply_text("😕 I couldn't read that image. Just type it, like 12.50 lunch.")
+        await msg.reply_text("😕 I couldn't read that file. Just type it, like 12.50 lunch.")
         return
     dup = db.find_reference(r.reference)
     if dup:

@@ -14,7 +14,7 @@ Everything runs on your own machine and is free: receipts are read with [Tessera
 
 | You send | What happens |
 |---|---|
-| A receipt screenshot or photo | Logged as spending (or income for "Received from" slips). Buttons let you fix the amount, category, how you paid, or delete it. |
+| A receipt screenshot, photo or PDF | Logged as spending (or income for "Received from" slips). Buttons let you fix the amount, category, how you paid, or delete it. |
 | `12.50 nasi lemak` or `nasi lemak 12.50` | Spending, category guessed from the words |
 | `12 cash teh tarik` | Cash spending |
 | `+500 allowance` | Money in |
@@ -93,7 +93,7 @@ pytest                                  # tests
 
 ## How receipt reading works
 
-`budgetbot/ocr.py` runs Tesseract on the image (normal, then high-contrast if needed), then picks out:
+`budgetbot/ocr.py` runs Tesseract on the image (normal, then high-contrast if needed). For PDFs it uses the text inside the PDF directly, and OCRs the page if it is a scan. Then it picks out:
 
 - **Amount**: on bank screenshots, the `RM` amount; on paper receipts, the `TOTAL` / `GRAND TOTAL` / `JUMLAH` line, skipping subtotal, cash tendered and change.
 - **Shop**: the "Merchant name" / "Recipient" line on bank screenshots, or the first line of a paper receipt.

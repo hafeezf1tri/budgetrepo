@@ -1,6 +1,6 @@
 # Budget bot
 
-Track your money by sending receipts to your own Telegram bot. No typing into an app.
+Track your money by sending receipts to your own Telegram bot, or type it in the chat!
 
 - 📸 **Share a Maybank QR receipt** (or any bank / e-wallet screenshot) to the bot and it logs the amount, shop, date and category.
 - 🧾 **Snap a paper receipt** and it finds the TOTAL. If it can't, it asks you for the number.
